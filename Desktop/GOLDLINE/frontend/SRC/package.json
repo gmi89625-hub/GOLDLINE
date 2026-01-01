@@ -1,0 +1,89 @@
+import React, { useState, useEffect } from 'react';
+import Login from './Login';
+import Signup from './Signup';
+import ReactPlayer from 'react-player';
+import { io } from 'socket.io-client';
+
+function App() {
+  const [token, setToken] = useState(null);
+  const [points, setPoints] = useState(0);
+  const [result, setResult] = useState('');
+  const [leaderboard, setLeaderboard] = useState([]);
+  const [socket, setSocket] = useState(null);
+  const [activeTab, setActiveTab] = useState('스포츠');
+
+  useEffect(() => {
+    if (!token) return;
+    const s = io('http://localhost:5000', { auth: { token } });
+    setSocket(s);
+    s.on('updatePoints', setPoints);
+    s.on('betResult', data => setResult(data.win ? '승리!' : `패배! 정답: ${data.winningChoice}`));
+    s.on('leaderboard', setLeaderboard);
+    return () => s.disconnect();
+  }, [token]);
+
+  if (!token) return (
+    <div className="min-h-screen flex flex-col items-center justify-center bg-black text-yellow-400">
+      <h1 className="text-4xl font-bold mb-4 text-yellow-400">GOLDLINE</h1>
+      <div className="w-96 p-6 bg-gray-900 border-2 border-yellow-400 rounded-lg">
+        <Signup setToken={setToken} />
+        <div className="my-4 border-t border-yellow-400"></div>
+        <Login setToken={setToken} />
+      </div>
+    </div>
+  );
+
+  const placeBet = choice => {
+    if (socket) socket.emit('placeBet', { choice, amount: 100 });
+    setResult('결과 대기 중...');
+  };
+
+  return (
+    <div className="min-h-screen bg-black text-yellow-400 p-4 font-mono">
+      <h1 className="text-4xl font-bold mb-4">GOLDLINE</h1>
+      <p className="mb-2">포인트: {points}</p>
+
+      <div className="bg-gray-900 p-2 rounded-lg border-2 border-yellow-400 mb-4">
+        <ReactPlayer url="https://www.youtube.com/watch?v=dQw4w9WgXcQ" controls width="100%" />
+      </div>
+
+      <div className="flex gap-4 mb-4">
+        {['스포츠', '핸디캡', '스페셜'].map(tab => (
+          <button key={tab} onClick={() => setActiveTab(tab)} className={`px-4 py-2 font-bold rounded border-2 transition ${activeTab===tab ? 'bg-yellow-400 text-black' : 'bg-black text-yellow-400 border-yellow-400'}`}>{tab}</button>
+        ))}
+      </div>
+
+      <div className="flex gap-4 mb-4">
+        {activeTab === '스포츠' && (
+          <>
+            <button onClick={() => placeBet('스포츠_승')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">승</button>
+            <button onClick={() => placeBet('스포츠_패')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">패</button>
+          </>
+        )}
+        {activeTab === '핸디캡' && (
+          <>
+            <button onClick={() => placeBet('핸디캡_오버')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">오버</button>
+            <button onClick={() => placeBet('핸디캡_언더')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">언더</button>
+          </>
+        )}
+        {activeTab === '스페셜' && (
+          <>
+            <button onClick={() => placeBet('스페셜_이벤트1')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">이벤트1</button>
+            <button onClick={() => placeBet('스페셜_이벤트2')} className="px-6 py-2 bg-yellow-400 text-black rounded hover:bg-black hover:text-yellow-400 border-2 border-yellow-400">이벤트2</button>
+          </>
+        )}
+      </div>
+
+      {result && <p className="mb-4 font-bold">{result}</p>}
+
+      <div className="bg-gray-900 p-4 rounded-lg border-2 border-yellow-400">
+        <h2 className="text-xl font-bold mb-2">리더보드</h2>
+        <ul>
+          {leaderboard.map((user, idx) => <li key={idx}>{user.username}: {user.points} 포인트</li>)}
+        </ul>
+      </div>
+    </div>
+  );
+}
+
+export default App;
